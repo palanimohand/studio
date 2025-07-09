@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useRef, useEffect } from "react";
 import {
   Sheet,
   SheetContent,
@@ -17,9 +18,19 @@ import {
   ChartConfig,
 } from "@/components/ui/chart";
 import { Bar, BarChart, XAxis, YAxis, CartesianGrid } from "recharts";
-import type { Zone, RiskLevel } from "@/lib/types";
+import type { Zone, RiskLevel, CrowdAnalysis } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Activity, AlertTriangle } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  Camera,
+  BrainCircuit,
+} from "lucide-react";
+import { Button } from "../ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { analyzeCrowdWithVision } from "@/app/actions";
+import { Alert, AlertTitle, AlertDescription } from "../ui/alert";
+import { Skeleton } from "../ui/skeleton";
 
 const riskBadgeColors: Record<RiskLevel, string> = {
   critical: "bg-red-500 hover:bg-red-500/80 text-white",
@@ -44,16 +55,249 @@ export default function ZoneDetails({
     },
   } satisfies ChartConfig;
 
+  const { toast } = useToast();
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [hasCameraPermission, setHasCameraPermission] = useState<
+    boolean | null
+  >(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysisResult, setAnalysisResult] = useState<CrowdAnalysis | null>(
+    null
+  );
+
+  useEffect(() => {
+    // Reset state when sheet opens for a new zone
+    setAnalysisResult(null);
+    setIsAnalyzing(false);
+
+    if (open) {
+      const getCameraPermission = async () => {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+          });
+          setHasCameraPermission(true);
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+        } catch (error) {
+          console.error("Error accessing camera:", error);
+          setHasCameraPermission(false);
+          toast({
+            variant: "destructive",
+            title: "Camera Access Denied",
+            description:
+              "Please enable camera permissions in your browser settings.",
+          });
+        }
+      };
+      getCameraPermission();
+    }
+
+    return () => {
+      if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach((track) => track.stop());
+        videoRef.current.srcObject = null;
+      }
+    };
+  }, [open, toast]);
+
+  const handleCaptureAndAnalyze = async () => {
+    if (!videoRef.current || !canvasRef.current) return;
+    setIsAnalyzing(true);
+    setAnalysisResult(null);
+
+    const canvas = canvasRef.current;
+    const video = videoRef.current;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext("2d");
+    if (context) {
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const imageDataUri = canvas.toDataURL("image/jpeg");
+
+      try {
+        const result = await analyzeCrowdWithVision({
+          imageDataUri,
+          zoneId: zone.id,
+        });
+        setAnalysisResult(result);
+        toast({
+          title: "Analysis Complete",
+          description: `Vision AI analysis for Zone ${zone.id} is complete.`,
+        });
+      } catch (error) {
+        console.error("Vision analysis failed:", error);
+        toast({
+          variant: "destructive",
+          title: "Analysis Error",
+          description: "Could not analyze the image. Please try again.",
+        });
+      } finally {
+        setIsAnalyzing(false);
+      }
+    } else {
+      setIsAnalyzing(false);
+    }
+  };
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-md p-0 flex flex-col">
+      <SheetContent className="w-full sm:max-w-lg p-0 flex flex-col">
         <SheetHeader className="p-6 pb-4">
           <SheetTitle className="text-2xl">{zone.name}</SheetTitle>
           <SheetDescription>
-            Live statistics and historical data for Zone {zone.id}.
+            Live statistics, vision analysis, and historical data for Zone{" "}
+            {zone.id}.
           </SheetDescription>
         </SheetHeader>
         <div className="flex-1 overflow-y-auto px-6 space-y-6 pb-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Camera />
+                Live Camera Feed
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="rounded-lg border bg-muted overflow-hidden aspect-video flex items-center justify-center">
+                <video
+                  ref={videoRef}
+                  className={cn("w-full h-full object-cover", {
+                    hidden: hasCameraPermission === false,
+                  })}
+                  autoPlay
+                  muted
+                  playsInline
+                />
+                <canvas ref={canvasRef} className="hidden" />
+                {hasCameraPermission === null && (
+                  <div className="text-muted-foreground p-4 text-center">
+                    <Camera className="mx-auto h-8 w-8 mb-2 animate-pulse" />
+                    Requesting camera access...
+                  </div>
+                )}
+                {hasCameraPermission === false && (
+                  <Alert variant="destructive" className="m-4">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertTitle>Camera Access Denied</AlertTitle>
+                    <AlertDescription>
+                      Enable camera permissions to use this feature.
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </div>
+              <Button
+                onClick={handleCaptureAndAnalyze}
+                disabled={isAnalyzing || !hasCameraPermission}
+                className="w-full"
+              >
+                {isAnalyzing ? (
+                  <>
+                    <svg
+                      className="animate-spin -ml-1 mr-3 h-5 w-5"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <circle
+                        className="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                      ></circle>
+                      <path
+                        className="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                      ></path>
+                    </svg>
+                    Analyzing...
+                  </>
+                ) : (
+                  <>
+                    <BrainCircuit />
+                    Capture & Analyze with Vision AI
+                  </>
+                )}
+              </Button>
+            </CardContent>
+          </Card>
+
+          {(isAnalyzing || analysisResult) && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <BrainCircuit />
+                  Vision AI Analysis
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {isAnalyzing && (
+                  <div className="space-y-4">
+                    <div className="flex justify-between items-center">
+                      <Skeleton className="h-5 w-24" />
+                      <Skeleton className="h-6 w-20" />
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <Skeleton className="h-5 w-28" />
+                      <Skeleton className="h-5 w-20" />
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <Skeleton className="h-5 w-24" />
+                      <Skeleton className="h-5 w-16" />
+                    </div>
+                    <div>
+                      <Skeleton className="h-5 w-24 mb-2" />
+                      <Skeleton className="h-12 w-full" />
+                    </div>
+                  </div>
+                )}
+                {analysisResult && (
+                  <>
+                    <div className="flex justify-between items-center">
+                      <span className="text-muted-foreground">Risk Level</span>
+                      <Badge
+                        className={cn(
+                          "capitalize",
+                          riskBadgeColors[analysisResult.riskLevel]
+                        )}
+                      >
+                        {analysisResult.riskLevel}
+                      </Badge>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-muted-foreground">
+                        Estimated Density
+                      </span>
+                      <span className="font-bold text-lg">
+                        {analysisResult.estimatedDensity}%
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-muted-foreground">
+                        Crowd State
+                      </span>
+                      <span className="font-semibold capitalize">
+                        {analysisResult.crowdState}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground text-sm">
+                        Observations
+                      </span>
+                      <p className="text-sm">{analysisResult.observations}</p>
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">Current Status</CardTitle>
@@ -61,7 +305,9 @@ export default function ZoneDetails({
             <CardContent className="space-y-4">
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground">Risk Level</span>
-                <Badge className={cn("capitalize", riskBadgeColors[zone.riskLevel])}>
+                <Badge
+                  className={cn("capitalize", riskBadgeColors[zone.riskLevel])}
+                >
                   {zone.riskLevel}
                 </Badge>
               </div>
@@ -77,7 +323,7 @@ export default function ZoneDetails({
               <CardHeader>
                 <CardTitle className="text-lg flex items-center gap-2 text-blue-300">
                   <AlertTriangle />
-                  AI Risk Prediction
+                  AI Risk Prediction (Data-based)
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">

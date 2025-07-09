@@ -5,6 +5,11 @@ import {
   type IdentifyHighRiskZonesInput,
   type IdentifyHighRiskZonesOutput,
 } from "@/ai/flows/identify-high-risk-zones";
+import {
+  analyzeCrowdImage,
+  type AnalyzeCrowdImageInput,
+  type AnalyzeCrowdImageOutput,
+} from "@/ai/flows/analyze-crowd-image";
 
 export async function analyzeRisk(
   input: IdentifyHighRiskZonesInput
@@ -18,5 +23,17 @@ export async function analyzeRisk(
   } catch (error) {
     console.error("Error calling identifyHighRiskZones flow:", error);
     throw new Error("Failed to analyze risk due to a server error.");
+  }
+}
+
+export async function analyzeCrowdWithVision(
+  input: AnalyzeCrowdImageInput
+): Promise<AnalyzeCrowdImageOutput> {
+  try {
+    const result = await analyzeCrowdImage(input);
+    return result;
+  } catch (error) {
+    console.error("Error calling analyzeCrowdImage flow:", error);
+    throw new Error("Failed to analyze image due to a server error.");
   }
 }

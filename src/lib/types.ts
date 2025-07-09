@@ -25,3 +25,10 @@ export interface Alert {
   riskLevel: RiskLevel;
   timestamp: string;
 }
+
+export interface CrowdAnalysis {
+  estimatedDensity: number;
+  crowdState: string;
+  riskLevel: RiskLevel;
+  observations: string;
+}
