@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { Zone, Incident, Alert, RiskLevel } from "@/lib/types";
 import CrowdMap from "./crowd-map";
 import AlertsPanel from "./alerts-panel";
@@ -32,7 +32,7 @@ export default function Dashboard({
     setSelectedZone(zone);
   };
 
-  const handleAnalyzeRisk = async () => {
+  const runRiskAnalysis = async () => {
     setIsAnalyzing(true);
     try {
       const zoneDataForAI = zones.map((z) => ({
@@ -61,7 +61,7 @@ export default function Dashboard({
       setZones(updatedZones);
 
       toast({
-        title: "Risk Analysis Complete",
+        title: "Risk Analysis Updated",
         description: result.summary,
       });
     } catch (error) {
@@ -69,12 +69,23 @@ export default function Dashboard({
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Failed to perform risk analysis.",
+        description: "Failed to perform automatic risk analysis.",
       });
     } finally {
       setIsAnalyzing(false);
     }
   };
+
+  useEffect(() => {
+    // Run analysis on initial load
+    runRiskAnalysis();
+
+    // Then run analysis every 30 seconds
+    const interval = setInterval(runRiskAnalysis, 30000);
+
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="flex h-screen w-full bg-background">
@@ -115,9 +126,10 @@ export default function Dashboard({
               <p className="text-muted-foreground">Live Crowd Monitoring</p>
             </div>
             <Button
-              onClick={handleAnalyzeRisk}
+              onClick={runRiskAnalysis}
               disabled={isAnalyzing}
               size="lg"
+              variant={isAnalyzing ? "secondary" : "default"}
             >
               {isAnalyzing ? (
                 <>
@@ -146,7 +158,7 @@ export default function Dashboard({
               ) : (
                 <>
                   <BarChart className="mr-2 h-4 w-4" />
-                  Predict Risk
+                  Run Analysis
                 </>
               )}
             </Button>
