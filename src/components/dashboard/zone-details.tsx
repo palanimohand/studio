@@ -18,17 +18,19 @@ import {
   ChartConfig,
 } from "@/components/ui/chart";
 import { Bar, BarChart, XAxis, YAxis, CartesianGrid } from "recharts";
-import type { Zone, RiskLevel, CrowdAnalysis } from "@/lib/types";
+import type { Zone, RiskLevel, CrowdAnalysis, ExitRoute } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
   Activity,
   AlertTriangle,
   Camera,
   BrainCircuit,
+  Footprints,
+  Route,
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { analyzeCrowdWithVision } from "@/app/actions";
+import { analyzeCrowdWithVision, getBestExitRoute } from "@/app/actions";
 import { Alert, AlertTitle, AlertDescription } from "../ui/alert";
 import { Skeleton } from "../ui/skeleton";
 
@@ -41,10 +43,12 @@ const riskBadgeColors: Record<RiskLevel, string> = {
 
 export default function ZoneDetails({
   zone,
+  allZones,
   open,
   onOpenChange,
 }: {
   zone: Zone;
+  allZones: Zone[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -61,15 +65,19 @@ export default function ZoneDetails({
   const [hasCameraPermission, setHasCameraPermission] = useState<
     boolean | null
   >(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isAnalyzingVision, setIsAnalyzingVision] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<CrowdAnalysis | null>(
     null
   );
+  const [isFindingRoute, setIsFindingRoute] = useState(false);
+  const [exitRoute, setExitRoute] = useState<ExitRoute | null>(null);
 
   useEffect(() => {
     // Reset state when sheet opens for a new zone
     setAnalysisResult(null);
-    setIsAnalyzing(false);
+    setIsAnalyzingVision(false);
+    setExitRoute(null);
+    setIsFindingRoute(false);
 
     if (open) {
       const getCameraPermission = async () => {
@@ -102,11 +110,11 @@ export default function ZoneDetails({
         videoRef.current.srcObject = null;
       }
     };
-  }, [open, toast]);
+  }, [open, zone.id, toast]);
 
   const handleCaptureAndAnalyze = async () => {
     if (!videoRef.current || !canvasRef.current) return;
-    setIsAnalyzing(true);
+    setIsAnalyzingVision(true);
     setAnalysisResult(null);
 
     const canvas = canvasRef.current;
@@ -136,10 +144,35 @@ export default function ZoneDetails({
           description: "Could not analyze the image. Please try again.",
         });
       } finally {
-        setIsAnalyzing(false);
+        setIsAnalyzingVision(false);
       }
     } else {
-      setIsAnalyzing(false);
+      setIsAnalyzingVision(false);
+    }
+  };
+  
+  const handleFindExitRoute = async () => {
+    setIsFindingRoute(true);
+    setExitRoute(null);
+    try {
+      const result = await getBestExitRoute({
+        currentZoneId: zone.id,
+        allZones: allZones,
+      });
+      setExitRoute(result);
+      toast({
+        title: "Exit Route Found",
+        description: `AI has calculated the best exit route from Zone ${zone.id}.`,
+      });
+    } catch (error) {
+      console.error("Exit route finding failed:", error);
+      toast({
+        variant: "destructive",
+        title: "Routing Error",
+        description: "Could not find an exit route. Please try again.",
+      });
+    } finally {
+      setIsFindingRoute(false);
     }
   };
 
@@ -154,6 +187,77 @@ export default function ZoneDetails({
           </SheetDescription>
         </SheetHeader>
         <div className="flex-1 overflow-y-auto px-6 space-y-6 pb-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Footprints />
+                Safe Exit Routing
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Button
+                onClick={handleFindExitRoute}
+                disabled={isFindingRoute}
+                className="w-full"
+              >
+                {isFindingRoute ? (
+                  <>
+                    <svg className="animate-spin -ml-1 mr-3 h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" > <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" ></circle> <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" ></path> </svg>
+                    Finding Route...
+                  </>
+                ) : (
+                  <>
+                    <Route />
+                    Find Quickest Exit
+                  </>
+                )}
+              </Button>
+            </CardContent>
+          </Card>
+
+          {(isFindingRoute || exitRoute) && (
+             <Card>
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Route />
+                  Recommended Exit Route
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {isFindingRoute && <Skeleton className="h-20 w-full" />}
+                {exitRoute && (
+                  <div>
+                    <div className="flex items-center gap-2 mb-3">
+                      <Badge variant="secondary">{zone.id}</Badge>
+                      <div className="flex items-center gap-1 text-muted-foreground">
+                        {exitRoute.recommendedRoute.map((zoneId, index) => (
+                          <>
+                           <div key={`${zoneId}-${index}-dot`} className="h-1 w-1 bg-muted-foreground rounded-full animate-pulse" style={{animationDelay: `${index * 200}ms`}}/>
+                           <div className="h-1 w-1 bg-muted-foreground rounded-full animate-pulse" style={{animationDelay: `${index * 200 + 100}ms`}}/>
+                          </>
+                        ))}
+                      </div>
+                      {exitRoute.recommendedRoute.map((zoneId) => (
+                        <Badge key={zoneId} variant="outline">
+                          {zoneId}
+                        </Badge>
+                      ))}
+                      <Badge key={exitRoute.exitZoneId} className="bg-green-500 text-white">
+                        {exitRoute.exitZoneId}
+                      </Badge>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground text-sm">
+                        Rationale
+                      </span>
+                      <p className="text-sm">{exitRoute.rationale}</p>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardHeader>
               <CardTitle className="text-lg flex items-center gap-2">
@@ -191,10 +295,10 @@ export default function ZoneDetails({
               </div>
               <Button
                 onClick={handleCaptureAndAnalyze}
-                disabled={isAnalyzing || !hasCameraPermission}
+                disabled={isAnalyzingVision || !hasCameraPermission}
                 className="w-full"
               >
-                {isAnalyzing ? (
+                {isAnalyzingVision ? (
                   <>
                     <svg
                       className="animate-spin -ml-1 mr-3 h-5 w-5"
@@ -228,7 +332,7 @@ export default function ZoneDetails({
             </CardContent>
           </Card>
 
-          {(isAnalyzing || analysisResult) && (
+          {(isAnalyzingVision || analysisResult) && (
             <Card>
               <CardHeader>
                 <CardTitle className="text-lg flex items-center gap-2">
@@ -237,7 +341,7 @@ export default function ZoneDetails({
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                {isAnalyzing && (
+                {isAnalyzingVision && (
                   <div className="space-y-4">
                     <div className="flex justify-between items-center">
                       <Skeleton className="h-5 w-24" />

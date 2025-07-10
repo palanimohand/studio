@@ -10,6 +10,11 @@ import {
   type AnalyzeCrowdImageInput,
   type AnalyzeCrowdImageOutput,
 } from "@/ai/flows/analyze-crowd-image";
+import {
+  findBestExitRoute,
+  type FindBestExitRouteInput,
+  type FindBestExitRouteOutput,
+} from "@/ai/flows/find-best-exit-route";
 
 export async function analyzeRisk(
   input: IdentifyHighRiskZonesInput
@@ -35,5 +40,17 @@ export async function analyzeCrowdWithVision(
   } catch (error) {
     console.error("Error calling analyzeCrowdImage flow:", error);
     throw new Error("Failed to analyze image due to a server error.");
+  }
+}
+
+export async function getBestExitRoute(
+  input: FindBestExitRouteInput
+): Promise<FindBestExitRouteOutput> {
+  try {
+    const result = await findBestExitRoute(input);
+    return result;
+  } catch (error) {
+    console.error("Error calling findBestExitRoute flow:", error);
+    throw new Error("Failed to find exit route due to a server error.");
   }
 }

@@ -179,6 +179,7 @@ export default function Dashboard({
       {selectedZone && (
         <ZoneDetails
           zone={selectedZone}
+          allZones={zones}
           open={!!selectedZone}
           onOpenChange={() => setSelectedZone(null)}
         />

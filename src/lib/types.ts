@@ -1,4 +1,5 @@
 export type RiskLevel = "low" | "medium" | "high" | "critical";
+export type GateType = "none" | "entry" | "exit" | "entry-exit";
 
 export interface Zone {
   id: string;
@@ -6,6 +7,7 @@ export interface Zone {
   density: number; // 0-100
   historicalData: { time: string; density: number }[];
   riskLevel: RiskLevel;
+  gateType: GateType;
   predictedRiskLevel?: RiskLevel;
   predictedRationale?: string;
 }
@@ -31,4 +33,10 @@ export interface CrowdAnalysis {
   crowdState: string;
   riskLevel: RiskLevel;
   observations: string;
+}
+
+export interface ExitRoute {
+  recommendedRoute: string[];
+  exitZoneId: string;
+  rationale: string;
 }
