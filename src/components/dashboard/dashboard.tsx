@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import type { Zone, Incident, Alert, RiskLevel } from "@/lib/types";
+import type { Zone, Incident, Alert, RiskLevel, DeployedResource } from "@/lib/types";
 import CrowdMap from "./crowd-map";
 import AlertsPanel from "./alerts-panel";
 import IncidentLog from "./incident-log";
@@ -23,6 +23,8 @@ export default function Dashboard({
   initialAlerts,
 }: DashboardProps) {
   const [zones, setZones] = useState<Zone[]>(initialZones);
+  const [incidents, setIncidents] = useState<Incident[]>(initialIncidents);
+  const [alerts, setAlerts] = useState<Alert[]>(initialAlerts);
   const [selectedZone, setSelectedZone] = useState<Zone | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const { toast } = useToast();
@@ -30,6 +32,11 @@ export default function Dashboard({
   const handleSelectZone = (zoneId: string) => {
     const zone = zones.find((z) => z.id === zoneId) || null;
     setSelectedZone(zone);
+  };
+
+  const addAlertAndIncident = (newAlert: Alert, newIncident: Incident) => {
+    setAlerts(prev => [newAlert, ...prev]);
+    setIncidents(prev => [newIncident, ...prev]);
   };
 
   const runRiskAnalysis = async () => {
@@ -168,11 +175,11 @@ export default function Dashboard({
             onSelectZone={handleSelectZone}
             selectedZoneId={selectedZone?.id}
           />
-          <IncidentLog incidents={initialIncidents} />
+          <IncidentLog incidents={incidents} />
         </div>
 
         <aside className="hidden lg:flex flex-col gap-4 lg:gap-6 w-full lg:w-1/3 overflow-y-auto pr-2">
-          <AlertsPanel alerts={initialAlerts} />
+          <AlertsPanel alerts={alerts} />
         </aside>
       </div>
 
@@ -182,6 +189,7 @@ export default function Dashboard({
           allZones={zones}
           open={!!selectedZone}
           onOpenChange={() => setSelectedZone(null)}
+          onNewAlertAndIncident={addAlertAndIncident}
         />
       )}
     </div>

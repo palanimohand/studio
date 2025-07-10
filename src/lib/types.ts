@@ -1,5 +1,10 @@
+import { z } from 'genkit';
+
 export type RiskLevel = "low" | "medium" | "high" | "critical";
 export type GateType = "none" | "entry" | "exit" | "entry-exit";
+
+export const DeployedResourceSchema = z.enum(['Medical', 'Fire', 'Crowd Control']);
+export type DeployedResource = z.infer<typeof DeployedResourceSchema>;
 
 export interface Zone {
   id: string;
@@ -26,6 +31,8 @@ export interface Alert {
   message: string;
   riskLevel: RiskLevel;
   timestamp: string;
+  deployedResources?: DeployedResource[];
+  deploymentRationale?: string;
 }
 
 export interface CrowdAnalysis {
