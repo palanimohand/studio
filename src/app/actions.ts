@@ -17,10 +17,8 @@ import {
 } from "@/ai/flows/find-best-exit-route";
 import {
   deployResources,
-  type DeployResourcesInput,
-  type DeployResourcesOutput,
 } from "@/ai/flows/deploy-resources";
-import type { Alert, Incident, DeployedResource } from "@/lib/types";
+import type { Alert, Incident, DeployedResource, DeployResourcesInput, DeployResourcesOutput, Zone } from "@/lib/types";
 
 export async function analyzeRisk(
   input: IdentifyHighRiskZonesInput

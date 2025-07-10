@@ -67,10 +67,13 @@ export default function Dashboard({
       });
       setZones(updatedZones);
 
-      toast({
-        title: "Risk Analysis Updated",
-        description: result.summary,
-      });
+      if (result.summary) {
+        toast({
+            title: "Risk Analysis Updated",
+            description: result.summary,
+        });
+      }
+
     } catch (error) {
       console.error("Risk analysis failed:", error);
       toast({
