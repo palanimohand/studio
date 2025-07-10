@@ -22,6 +22,7 @@ graph TD
         C["identifyHighRiskZones <br/> (Text & Data Analysis)"]
         D["analyzeCrowdImage <br/> (Vision Analysis)"]
         F["findBestExitRoute <br/> (Routing & Logistics)"]
+        G["deployResources <br/> (Decision Logic)"]
     end
 
     subgraph "Google Cloud"
@@ -32,15 +33,20 @@ graph TD
     B -- "Invokes 'analyzeRisk'" --> C;
     B -- "Invokes 'analyzeCrowdWithVision'" --> D;
     B -- "Invokes 'getBestExitRoute'" --> F;
+    B -- "Invokes 'triggerManualAlertAndDeploy'" --> G;
     C -- "Sends prompt with zone data" --> E;
     D -- "Sends prompt with image data" --> E;
     F -- "Sends prompt with zone & gate data" --> E
+    G -- "Sends prompt with alert data" --> E;
+    D -- "Triggers resource deployment" --> G;
     E -- "Returns structured JSON data" --> C;
     E -- "Returns structured JSON data" --> D;
     E -- "Returns structured JSON data" --> F;
+    E -- "Returns resource decision" --> G;
     C -- "Returns analysis to Server Action" --> B;
     D -- "Returns analysis to Server Action" --> B;
     F -- "Returns route to Server Action" --> B;
+    G -- "Returns deployment plan to Server Action" --> B;
     B -- "Returns data to the frontend" --> A;
 
 ```
