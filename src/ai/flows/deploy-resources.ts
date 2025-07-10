@@ -8,22 +8,12 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
-import { DeployedResourceSchema, type DeployedResource } from '@/lib/types';
-
-export const DeployResourcesInputSchema = z.object({
-  zoneId: z.string().describe('The ID of the zone where the alert originated.'),
-  alertType: z.string().describe("The type of alert (e.g., 'Vision Analysis', 'Manual Report')."),
-  riskLevel: z.string().describe("The risk level of the alert ('low', 'medium', 'high', 'critical')."),
-  details: z.string().describe('A description of the situation, including observations or manual report notes.'),
-});
-export type DeployResourcesInput = z.infer<typeof DeployResourcesInputSchema>;
-
-export const DeployResourcesOutputSchema = z.object({
-  deployedResources: z.array(DeployedResourceSchema).describe('A list of the resources that should be deployed.'),
-  deploymentRationale: z.string().describe('An explanation for why these specific resources were chosen.'),
-});
-export type DeployResourcesOutput = z.infer<typeof DeployResourcesOutputSchema>;
+import {
+  DeployResourcesInputSchema,
+  DeployResourcesOutputSchema,
+  type DeployResourcesInput,
+  type DeployResourcesOutput,
+} from '@/lib/types';
 
 export async function deployResources(
   input: DeployResourcesInput
