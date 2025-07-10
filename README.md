@@ -21,6 +21,7 @@ graph TD
     subgraph "Genkit AI Flows"
         C["identifyHighRiskZones <br/> (Text & Data Analysis)"]
         D["analyzeCrowdImage <br/> (Vision Analysis)"]
+        F["findBestExitRoute <br/> (Routing & Logistics)"]
     end
 
     subgraph "Google Cloud"
@@ -30,12 +31,16 @@ graph TD
     A -- "User triggers action (e.g., button click)" --> B;
     B -- "Invokes 'analyzeRisk'" --> C;
     B -- "Invokes 'analyzeCrowdWithVision'" --> D;
+    B -- "Invokes 'getBestExitRoute'" --> F;
     C -- "Sends prompt with zone data" --> E;
     D -- "Sends prompt with image data" --> E;
+    F -- "Sends prompt with zone & gate data" --> E
     E -- "Returns structured JSON data" --> C;
     E -- "Returns structured JSON data" --> D;
+    E -- "Returns structured JSON data" --> F;
     C -- "Returns analysis to Server Action" --> B;
     D -- "Returns analysis to Server Action" --> B;
+    F -- "Returns route to Server Action" --> B;
     B -- "Returns data to the frontend" --> A;
 
 ```
