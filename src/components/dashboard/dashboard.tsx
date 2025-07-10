@@ -110,7 +110,7 @@ export default function Dashboard({
           <header className="flex justify-between items-center flex-wrap gap-4">
             <div>
               <h1 className="text-2xl font-bold font-headline">
-                SafeTide Dashboard
+                CrowdLead Dashboard
               </h1>
               <p className="text-muted-foreground">Live Crowd Monitoring</p>
             </div>

@@ -3,7 +3,7 @@ import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
-  title: "SafeTide",
+  title: "CrowdLead",
   description:
     "A crowd safety monitoring dashboard to prevent stampedes at large events.",
 };
